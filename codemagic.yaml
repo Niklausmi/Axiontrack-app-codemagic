@@ -1,1 +1,155 @@
 
+# ============================================================
+# AXION TRACK - CODEMAGIC CI/CD
+# Flutter iOS Configuration
+# Bundle ID: com.axiontrack.technology
+#
+# WORKFLOWS:
+#   ios-unsigned - Unsigned iOS compile check
+#   ios-preview  - iOS Simulator / Codemagic App Preview
+#   ios-release  - Signed IPA / TestFlight publishing
+# ============================================================
+
+definitions:
+  flutter_env: &flutter_env
+    flutter: stable
+    xcode: latest
+    cocoapods: default
+
+workflows:
+
+  # ==========================================================
+  # 1. IOS UNSIGNED BUILD
+  # ==========================================================
+
+  ios-unsigned:
+    name: iOS unsigned (compile check)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+
+    environment:
+      <<: *flutter_env
+
+    scripts:
+      - name: Get packages
+        script: |
+          flutter pub get
+
+      - name: Analyze
+        script: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build iOS (no codesign)
+        script: |
+          flutter build ios --release --no-codesign
+
+      - name: Zip .app
+        script: |
+          cd build/ios/iphoneos
+          zip -r "$CM_BUILD_DIR/AxionTrack-unsigned.zip" Runner.app
+
+    artifacts:
+      - AxionTrack-unsigned.zip
+      - build/ios/iphoneos/Runner.app
+
+
+  # ==========================================================
+  # 2. IOS SIMULATOR / APP PREVIEW
+  # No Apple Developer account required
+  # ==========================================================
+
+  ios-preview:
+    name: Axion Track - App Preview
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+
+    scripts:
+      - name: Get packages
+        script: |
+          flutter pub get
+
+      - name: Build iOS Simulator app
+        script: |
+          flutter build ios --debug --simulator
+
+      - name: Verify Simulator App
+        script: |
+          APP_PATH="build/ios/iphonesimulator/Runner.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "Simulator build not found!"
+            exit 1
+          fi
+
+          echo "Axion Track Simulator build generated successfully."
+
+      - name: Package Simulator App
+        script: |
+          cd build/ios/iphonesimulator
+          zip -r "$CM_BUILD_DIR/AxionTrack-iOS-Simulator.zip" Runner.app
+
+    artifacts:
+      - build/ios/iphonesimulator/Runner.app
+      - AxionTrack-iOS-Simulator.zip
+
+
+  # ==========================================================
+  # 3. IOS RELEASE / TESTFLIGHT
+  # Requires Apple Developer and App Store Connect setup
+  # ==========================================================
+
+  ios-release:
+    name: iOS release (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    integrations:
+      app_store_connect: Axion Track ASC
+
+    environment:
+      <<: *flutter_env
+
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.axiontrack.technology
+
+      vars:
+        APP_STORE_APPLE_ID: 0000000000
+
+    scripts:
+      - name: Get packages
+        script: |
+          flutter pub get
+
+      - name: Set up code signing
+        script: |
+          xcode-project use-profiles
+
+      - name: Compute next build number
+        script: |
+          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          echo "NEXT_BUILD_NUMBER=$((LATEST + 1))" >> "$CM_ENV"
+
+      - name: Build signed IPA
+        script: |
+          flutter build ipa --release \
+            --build-number="$NEXT_BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+# ============================================================
+# END OF CONFIGURATION
+# ============================================================
