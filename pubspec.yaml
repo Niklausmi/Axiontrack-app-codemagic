@@ -1,0 +1,53 @@
+name: axion_track
+description: Axion Track - Professional Fleet Management App
+publish_to: 'none'
+version: 4.1.0+7
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # HTTP & WebSocket
+  http: ^1.2.2
+  web_socket_channel: ^3.0.1
+
+  # Maps
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+
+  # State Management
+  provider: ^6.1.2
+  shared_preferences: ^2.3.2
+
+  # UI
+  cupertino_icons: ^1.0.8
+  url_launcher: ^6.3.1
+  flutter_launcher_icons: ^0.14.4
+  firebase_core: ^4.10.0
+  firebase_messaging: ^16.3.0
+  firebase_crashlytics: ^5.0.0
+
+  # Biometric login (Face ID / fingerprint)
+  local_auth: ^2.3.0
+
+  # Notifications & Security
+  flutter_local_notifications: ^19.0.0
+  flutter_secure_storage: ^9.2.2
+  in_app_update: ^4.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: true
+  image_path: "assets/icon.png"
+  remove_alpha_ios: true
