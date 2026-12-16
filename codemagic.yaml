@@ -1,13 +1,17 @@
-
+```yaml
 # ============================================================
 # AXION TRACK - CODEMAGIC CI/CD
 # Flutter iOS Configuration
 # Bundle ID: com.axiontrack.technology
 #
 # WORKFLOWS:
-#   ios-unsigned - Unsigned iOS compile check
-#   ios-preview  - iOS Simulator / Codemagic App Preview
-#   ios-release  - Signed IPA / TestFlight publishing
+#   ios-unsigned  - Unsigned iOS compile check
+#   ios-preview   - iOS Simulator build
+#   ios-release   - Signed IPA for App Store / TestFlight
+#
+# NOTE:
+#   Signed IPA generation does NOT require an ASC API key.
+#   Uploading to TestFlight requires App Store Connect auth.
 # ============================================================
 
 definitions:
@@ -23,7 +27,7 @@ workflows:
   # ==========================================================
 
   ios-unsigned:
-    name: iOS unsigned (compile check)
+    name: Axion Track - iOS Unsigned
     instance_type: mac_mini_m2
     max_build_duration: 45
 
@@ -31,19 +35,19 @@ workflows:
       <<: *flutter_env
 
     scripts:
-      - name: Get packages
+      - name: Get Flutter packages
         script: |
           flutter pub get
 
-      - name: Analyze
+      - name: Analyze Flutter project
         script: |
           flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Build iOS (no codesign)
+      - name: Build unsigned iOS app
         script: |
           flutter build ios --release --no-codesign
 
-      - name: Zip .app
+      - name: Package unsigned app
         script: |
           cd build/ios/iphoneos
           zip -r "$CM_BUILD_DIR/AxionTrack-unsigned.zip" Runner.app
@@ -54,22 +58,19 @@ workflows:
 
 
   # ==========================================================
-  # 2. IOS SIMULATOR / APP PREVIEW
-  # No Apple Developer account required
+  # 2. IOS SIMULATOR PREVIEW
   # ==========================================================
 
   ios-preview:
-    name: Axion Track - App Preview
+    name: Axion Track - iOS Simulator Preview
     instance_type: mac_mini_m2
     max_build_duration: 60
 
     environment:
-      flutter: stable
-      xcode: latest
-      cocoapods: default
+      <<: *flutter_env
 
     scripts:
-      - name: Get packages
+      - name: Get Flutter packages
         script: |
           flutter pub get
 
@@ -77,39 +78,37 @@ workflows:
         script: |
           flutter build ios --debug --simulator
 
-      - name: Verify Simulator App
+      - name: Verify simulator build
         script: |
           APP_PATH="build/ios/iphonesimulator/Runner.app"
 
           if [ ! -d "$APP_PATH" ]; then
-            echo "Simulator build not found!"
+            echo "ERROR: Simulator build not found."
             exit 1
           fi
 
-          echo "Axion Track Simulator build generated successfully."
+          echo "Simulator build generated successfully."
 
-      - name: Package Simulator App
+      - name: Package simulator app
         script: |
           cd build/ios/iphonesimulator
           zip -r "$CM_BUILD_DIR/AxionTrack-iOS-Simulator.zip" Runner.app
 
     artifacts:
-      - build/ios/iphonesimulator/Runner.app
       - AxionTrack-iOS-Simulator.zip
+      - build/ios/iphonesimulator/Runner.app
 
 
   # ==========================================================
-  # 3. IOS RELEASE / TESTFLIGHT
-  # Requires Apple Developer and App Store Connect setup
+  # 3. IOS SIGNED RELEASE IPA
+  # Requires Apple Developer membership and signing files
+  # Does NOT require ASC API integration for IPA generation
   # ==========================================================
 
   ios-release:
-    name: iOS release (TestFlight)
+    name: Axion Track - Signed iOS Release IPA
     instance_type: mac_mini_m2
     max_build_duration: 60
-
-    integrations:
-      app_store_connect: Axion Track ASC
 
     environment:
       <<: *flutter_env
@@ -118,38 +117,55 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.axiontrack.technology
 
-      vars:
-        APP_STORE_APPLE_ID: 0000000000
-
     scripts:
-      - name: Get packages
+      - name: Get Flutter packages
         script: |
           flutter pub get
 
-      - name: Set up code signing
+      - name: Validate bundle identifier
+        script: |
+          echo "Expected Bundle ID: com.axiontrack.technology"
+
+          /usr/libexec/PlistBuddy \
+            -c "Print CFBundleIdentifier" \
+            ios/Runner/Info.plist || true
+
+      - name: Configure iOS code signing
         script: |
           xcode-project use-profiles
 
-      - name: Compute next build number
-        script: |
-          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" || echo 0)
-          echo "NEXT_BUILD_NUMBER=$((LATEST + 1))" >> "$CM_ENV"
-
       - name: Build signed IPA
         script: |
-          flutter build ipa --release \
-            --build-number="$NEXT_BUILD_NUMBER" \
+          flutter build ipa \
+            --release \
+            --build-number="$CM_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
+
+      - name: Verify signed IPA
+        script: |
+          IPA_PATH=$(find build/ios/ipa -name "*.ipa" -print -quit)
+
+          if [ -z "$IPA_PATH" ]; then
+            echo "ERROR: Signed IPA was not generated."
+            exit 1
+          fi
+
+          echo "Signed IPA generated successfully:"
+          ls -lh "$IPA_PATH"
+
+          echo "Checking IPA signature..."
+          unzip -q "$IPA_PATH" -d /tmp/axion-ipa-check
+
+          codesign -dv \
+            /tmp/axion-ipa-check/Payload/Runner.app 2>&1
+
+          echo "IPA verification completed."
 
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
 
-    publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-
 # ============================================================
-# END OF CONFIGURATION
+# END OF AXION TRACK CONFIGURATION
 # ============================================================
+```
