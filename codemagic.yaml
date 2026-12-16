@@ -1,18 +1,3 @@
-```yaml
-# ============================================================
-# AXION TRACK - CODEMAGIC CI/CD
-# Flutter iOS Configuration
-# Bundle ID: com.axiontrack.technology
-#
-# WORKFLOWS:
-#   ios-unsigned  - Unsigned iOS compile check
-#   ios-preview   - iOS Simulator build
-#   ios-release   - Signed IPA for App Store / TestFlight
-#
-# NOTE:
-#   Signed IPA generation does NOT require an ASC API key.
-#   Uploading to TestFlight requires App Store Connect auth.
-# ============================================================
 
 definitions:
   flutter_env: &flutter_env
