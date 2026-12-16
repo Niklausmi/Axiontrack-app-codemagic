@@ -150,7 +150,3 @@ workflows:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
 
-# ============================================================
-# END OF AXION TRACK CONFIGURATION
-# ============================================================
-```
